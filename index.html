@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#102b32">
+  <meta name="description" content="Leafbeat — атмосферная ритм-игра">
+  <title>Leafbeat — ритм в ладонях</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #102b32;
+      --panel: rgba(11, 31, 37, .72);
+      --panel-border: rgba(213, 255, 236, .17);
+      --text: #effff7;
+      --muted: #b7d4ca;
+      --accent: #a7f2ce;
+      --accent-2: #67cdb4;
+      --gold: #ffe4a0;
+      --danger: #ff9a9d;
+      --shadow: rgba(0, 0, 0, .28);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+    body {
+      position: fixed; inset: 0; background: var(--bg); color: var(--text);
+      font-family: ui-rounded, "SF Pro Rounded", "Trebuchet MS", system-ui, -apple-system, sans-serif;
+      user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    }
+    button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+    #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .vignette { position: absolute; inset: 0; pointer-events: none; z-index: 1;
+      background: radial-gradient(ellipse at 50% 43%, transparent 28%, rgba(3, 17, 23, .15) 74%, rgba(2, 12, 17, .46) 100%), linear-gradient(180deg, rgba(7, 26, 31, .06), transparent 42%, rgba(3, 15, 20, .22)); }
+    .app { position: relative; z-index: 2; width: 100%; height: 100%; min-height: 100%; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+    .topbar { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; z-index: 8; pointer-events: none; }
+    .brand-mini { display: flex; align-items: center; gap: 8px; color: rgba(238,255,247,.82); font-size: 12px; letter-spacing: .18em; font-weight: 800; text-transform: uppercase; text-shadow: 0 2px 12px #071a20; }
+    .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
+    .top-actions { display: flex; gap: 8px; pointer-events: auto; }
+    .icon-btn { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid var(--panel-border); border-radius: 15px; background: rgba(8, 28, 33, .42); backdrop-filter: blur(12px); box-shadow: 0 8px 25px var(--shadow); font-size: 18px; transition: transform .18s, background .2s, border-color .2s; }
+    .icon-btn:active { transform: scale(.93); }
+    .menu, .results { position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 34px)); max-height: calc(100dvh - 116px); overflow: auto; padding: 28px 24px 24px; border: 1px solid var(--panel-border); border-radius: 30px; background: linear-gradient(145deg, rgba(14, 42, 48, .82), rgba(7, 26, 34, .76)); box-shadow: 0 25px 80px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.07); backdrop-filter: blur(20px); text-align: center; transition: opacity .38s, transform .38s; }
+    .menu.hidden, .results.hidden { opacity: 0; pointer-events: none; transform: translate(-50%, -46%) scale(.97); }
+    .eyebrow { color: var(--accent); font-size: 10px; letter-spacing: .26em; font-weight: 800; text-transform: uppercase; margin-bottom: 10px; }
+    h1 { font-size: clamp(38px, 10vw, 58px); line-height: .96; letter-spacing: -.065em; margin: 0; font-weight: 900; text-shadow: 0 8px 30px rgba(0,0,0,.22); }
+    h1 span { color: var(--accent); }
+    .subtitle { color: var(--muted); line-height: 1.55; font-size: 13px; max-width: 290px; margin: 14px auto 22px; }
+    .menu-art { width: 100%; height: 105px; margin: 0 auto 15px; position: relative; overflow: hidden; }
+    .menu-art:before, .menu-art:after { content: ""; position: absolute; left: 50%; top: 55%; transform: translate(-50%,-50%) perspective(220px) rotateX(56deg); width: 76%; height: 68px; border: 1px solid rgba(181,255,222,.25); border-radius: 50%; box-shadow: 0 0 22px rgba(117,240,190,.12), inset 0 0 25px rgba(117,240,190,.08); }
+    .menu-art:after { width: 54%; height: 45px; border-color: rgba(181,255,222,.17); }
+    .art-tile { position: absolute; left: 50%; top: 40%; width: 58px; height: 22px; border-radius: 9px; background: linear-gradient(110deg, #a5f4d0, #52bca8); box-shadow: 0 0 22px rgba(117,240,190,.5); transform: translate(-50%,-50%) rotate(-7deg); animation: floatTile 2.8s ease-in-out infinite; }
+    .art-tile.t2 { width: 38px; height: 15px; top: 20%; left: 34%; opacity: .7; animation-delay: -.8s; }
+    .art-tile.t3 { width: 27px; height: 11px; top: 23%; left: 67%; opacity: .55; animation-delay: -1.6s; }
+    @keyframes floatTile { 0%,100% { transform: translate(-50%,-42%) rotate(-7deg); } 50% { transform: translate(-50%,-62%) rotate(5deg); } }
+    .primary-btn { min-height: 55px; width: 100%; border-radius: 18px; color: #0c302c; font-weight: 900; letter-spacing: .08em; font-size: 14px; background: linear-gradient(135deg, #c0ffdd, #78d9bd 58%, #6ccbb5); box-shadow: 0 12px 30px rgba(71, 204, 165, .24), inset 0 1px 0 rgba(255,255,255,.65); transition: transform .18s, filter .18s, box-shadow .18s; }
+    .primary-btn:active { transform: scale(.975); filter: brightness(.96); box-shadow: 0 5px 16px rgba(71,204,165,.18); }
+    .secondary-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 11px; }
+    .secondary-btn { min-height: 44px; padding: 9px 10px; border-radius: 14px; background: rgba(226,255,244,.08); border: 1px solid rgba(213,255,236,.15); color: #e6fff3; font-size: 11px; letter-spacing: .04em; font-weight: 800; transition: background .2s, transform .18s; }
+    .secondary-btn:active { transform: scale(.97); background: rgba(226,255,244,.14); }
+    .settings { margin-top: 18px; padding: 14px 14px 12px; border-radius: 17px; background: rgba(0,0,0,.12); border: 1px solid rgba(255,255,255,.07); text-align: left; }
+    .setting-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--muted); font-size: 11px; font-weight: 700; }
+    .setting-line + .setting-line { margin-top: 10px; }
+    input[type="range"] { width: 54%; accent-color: var(--accent-2); height: 4px; }
+    .hint { margin-top: 16px; color: rgba(211,238,226,.58); font-size: 10px; letter-spacing: .035em; }
+    .hud { position: absolute; z-index: 3; top: max(70px, calc(env(safe-area-inset-top) + 60px)); left: 18px; right: 18px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; opacity: 0; transition: opacity .3s; }
+    .hud.visible { opacity: 1; }
+    .stat { min-width: 72px; padding: 9px 12px; border: 1px solid rgba(220,255,238,.13); border-radius: 14px; background: rgba(7,27,32,.42); backdrop-filter: blur(10px); box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+    .stat-label { color: rgba(213,239,226,.65); font-size: 9px; letter-spacing: .12em; font-weight: 800; text-transform: uppercase; }
+    .stat-value { color: #f0fff7; font-size: 19px; line-height: 1.2; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .stat.center { text-align: center; }
+    .progress-wrap { position: absolute; z-index: 3; top: max(124px, calc(env(safe-area-inset-top) + 116px)); left: 50%; transform: translateX(-50%); width: min(220px, 45vw); opacity: 0; transition: opacity .3s; }
+    .progress-wrap.visible { opacity: 1; }
+    .progress-track { height: 4px; border-radius: 10px; background: rgba(228,255,241,.17); overflow: hidden; }
+    .progress-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-2), #e0ffca); box-shadow: 0 0 10px var(--accent); }
+    .progress-caption { text-align: center; color: rgba(218,245,230,.65); font-size: 9px; letter-spacing: .16em; margin-top: 7px; }
+    .play-bottom { position: absolute; z-index: 4; left: 50%; bottom: max(24px, calc(env(safe-area-inset-bottom) + 18px)); transform: translateX(-50%); width: min(250px, 65vw); opacity: 0; pointer-events: none; transition: opacity .25s, transform .2s; }
+    .play-bottom.visible { opacity: 1; pointer-events: auto; }
+    .tap-btn { width: 100%; height: 66px; border-radius: 23px; color: #0c302c; font-size: 15px; font-weight: 1000; letter-spacing: .17em; background: linear-gradient(135deg, #d0ffe5, #82e0c3 58%, #66c8b2); box-shadow: 0 0 0 7px rgba(160,255,218,.08), 0 12px 35px rgba(53,208,162,.25), inset 0 2px 0 rgba(255,255,255,.8); transition: transform .08s, filter .1s, box-shadow .1s; }
+    .tap-btn:active, .tap-btn.pressed { transform: scale(.94); filter: brightness(1.05); box-shadow: 0 0 0 11px rgba(160,255,218,.11), 0 7px 20px rgba(53,208,162,.3), inset 0 2px 0 rgba(255,255,255,.8); }
+    .tap-caption { color: rgba(228,255,242,.7); text-align: center; font-size: 9px; letter-spacing: .18em; margin-top: 10px; text-shadow: 0 2px 10px #071a20; }    .feedback { position: absolute; z-index: 5; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(.78); opacity: 0; pointer-events: none; font-size: clamp(28px, 7vw, 43px); font-weight: 1000; letter-spacing: -.04em; white-space: nowrap; text-shadow: 0 4px 20px rgba(0,0,0,.35), 0 0 24px currentColor; }
+    .feedback.show { animation: feedbackPop .55s cubic-bezier(.15,.8,.24,1) both; }
+    .feedback.perfect { color: #d7ffb8; }
+    .feedback.good { color: #a8f4e3; }
+    .feedback.miss { color: #ffb4ad; }
+    @keyframes feedbackPop { 0% { opacity: 0; transform: translate(-50%,-35%) scale(.72); } 18% { opacity: 1; transform: translate(-50%,-58%) scale(1.09); } 72% { opacity: 1; transform: translate(-50%,-62%) scale(1); } 100% { opacity: 0; transform: translate(-50%,-78%) scale(.94); } }
+    .combo-toast { position: absolute; z-index: 4; top: 48%; left: 50%; transform: translate(-50%,-50%); color: #ffe9ae; font-size: 12px; font-weight: 900; letter-spacing: .2em; opacity: 0; pointer-events: none; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
+    .combo-toast.show { animation: comboFlash .85s ease-out both; }
+    @keyframes comboFlash { 0% { opacity: 0; transform: translate(-50%,0) scale(.8); } 20% { opacity: 1; transform: translate(-50%,-20px) scale(1.05); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%,-45px) scale(1); } }
+    .results { padding-top: 22px; }
+    .results h2 { font-size: 25px; margin: 0 0 4px; letter-spacing: -.04em; }
+    .result-sub { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+    .cat-wrap { width: 174px; height: 148px; margin: 2px auto 12px; animation: catBob 2.5s ease-in-out infinite; filter: drop-shadow(0 13px 15px rgba(0,0,0,.18)); }
+    @keyframes catBob { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-8px) rotate(1deg); } }
+    .result-grade { color: var(--accent); font-size: 13px; letter-spacing: .16em; font-weight: 900; text-transform: uppercase; margin-bottom: 4px; }
+    .result-score { font-size: 38px; line-height: 1; font-weight: 1000; font-variant-numeric: tabular-nums; margin: 2px 0 13px; }
+    .result-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; margin: 12px 0 17px; }
+    .result-cell { padding: 10px 5px; background: rgba(226,255,244,.07); border: 1px solid rgba(213,255,236,.1); border-radius: 13px; }
+    .result-cell b { display: block; font-size: 18px; }
+    .result-cell span { color: var(--muted); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+    .results .secondary-row { margin-top: 9px; }
+    .small-note { margin-top: 12px; color: rgba(211,238,226,.53); font-size: 9px; }
+    .hidden-screen { opacity: 0 !important; pointer-events: none !important; }
+    .winter { --accent: #ffe2a4; --accent-2: #e9b873; --panel: rgba(27, 38, 63, .76); --bg: #17243b; }
+    .winter .brand-dot { background: #ffe0a2; box-shadow: 0 0 14px #ffe0a2; }
+    .winter .primary-btn, .winter .tap-btn { background: linear-gradient(135deg, #fff0c8, #eac28a 58%, #cf9c78); color: #382719; box-shadow: 0 12px 30px rgba(230,178,115,.22), inset 0 1px 0 rgba(255,255,255,.7); }
+    .winter .art-tile { background: linear-gradient(110deg, #fff0c4, #dfa878); box-shadow: 0 0 22px rgba(255,217,163,.45); }
+    .winter .feedback.perfect { color: #fff0bd; }
+    @media (max-height: 720px) {
+      .menu { padding: 20px 20px 17px; max-height: calc(100dvh - 88px); }
+      .menu-art { height: 72px; margin-bottom: 7px; }
+      .subtitle { margin: 8px auto 13px; }
+      .settings { margin-top: 12px; padding: 10px 12px; }
+      .hint { margin-top: 10px; }
+      .results { padding: 15px 20px; }
+      .cat-wrap { width: 145px; height: 119px; margin-bottom: 6px; }
+      .result-score { font-size: 32px; margin-bottom: 8px; }
+      .result-grid { margin: 8px 0 11px; }
+    }
+    @media (min-width: 700px) {
+      .hud { left: max(32px, calc((100vw - 540px)/2)); right: max(32px, calc((100vw - 540px)/2)); }
+      .progress-wrap { top: 126px; }
+      .play-bottom { bottom: max(30px, calc(env(safe-area-inset-bottom) + 24px)); }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *:before, *:after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div class="vignette"></div>
+  <main class="app" id="app">
+    <header class="topbar">
+      <div class="brand-mini"><span class="brand-dot"></span> LEAFBEAT</div>
+      <div class="top-actions">
+        <button class="icon-btn" id="themeTop" aria-label="Сменить оформление" title="Сменить оформление">🌿</button>
+        <button class="icon-btn" id="soundTop" aria-label="Включить или выключить звук" title="Звук">♫</button>
+      </div>
+    </header>
+
+    <section class="menu" id="menu">
+      <div class="eyebrow">A LITTLE RHYTHM GAME</div>
+      <h1>leaf<span>beat</span></h1>
+      <p class="subtitle">Лови ритм, пока светящиеся плитки летят навстречу. Слушай музыку и нажимай точно в такт.</p>
+      <div class="menu-art" aria-hidden="true"><i class="art-tile"></i><i class="art-tile t2"></i><i class="art-tile t3"></i></div>
+      <button class="primary-btn" id="startBtn">НАЧАТЬ ИГРУ</button>
+      <div class="secondary-row">
+        <button class="secondary-btn" id="themeMenu">🌿 ЛИСТВА</button>
+        <button class="secondary-btn" id="soundMenu">♫ ЗВУК: ВКЛ</button>
+      </div>
+      <div class="settings">
+        <div class="setting-line"><span>ГРОМКОСТЬ</span><input id="volume" type="range" min="0" max="100" value="65" aria-label="Громкость"></div>
+        <div class="setting-line"><span>РИТМ</span><span>112 BPM · 4/4</span></div>
+      </div>
+      <div class="hint">Нажимай на кнопку или используй ПРОБЕЛ на клавиатуре</div>
+    </section>
+
+    <section class="hud" id="hud" aria-live="polite">
+      <div class="stat"><div class="stat-label">ОЧКИ</div><div class="stat-value" id="score">0</div></div>
+      <div class="stat center"><div class="stat-label">СЕРИЯ</div><div class="stat-value" id="combo">0×</div></div>
+      <div class="stat" style="text-align:right"><div class="stat-label">МИМО</div><div class="stat-value" id="misses">0</div></div>
+    </section>
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-caption" id="progressCaption">ГОТОВЬСЯ К РИТМУ</div>
+    </div>
+    <div class="feedback" id="feedback" aria-live="polite"></div>
+    <div class="combo-toast" id="comboToast"></div>
+    <div class="play-bottom" id="playBottom">
+      <button class="tap-btn" id="tapBtn">В РИТМ</button>
+      <div class="tap-caption">НАЖИМАЙ, КОГДА ПЛИТКА ДОЙДЁТ ДО ЛИНИИ</div>
+    </div>    <section class="results hidden" id="results">
+      <div class="eyebrow">ТВОЯ МЕЛОДИЯ ЗАВЕРШЕНА</div>
+      <h2 id="resultTitle">Отличная игра!</h2>
+      <p class="result-sub" id="resultSub">Ты поймал настроение.</p>
+      <div class="cat-wrap" aria-label="Улыбающаяся нарисованная кошечка">
+        <svg viewBox="0 0 220 180" width="100%" height="100%" role="img" aria-hidden="true">
+          <defs>
+            <linearGradient id="fur" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1d9"/><stop offset="1" stop-color="#e8c9a7"/></linearGradient>
+            <linearGradient id="innerEar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3b1a8"/><stop offset="1" stop-color="#e79e9e"/></linearGradient>
+            <filter id="softCat"><feGaussianBlur stdDeviation="1.1"/></filter>
+          </defs>
+          <path d="M52 72 Q24 44 31 16 Q58 23 78 47 Q109 30 145 48 Q165 22 190 18 Q195 49 170 76 Q188 102 174 139 Q158 170 108 166 Q58 165 43 135 Q29 105 52 72Z" fill="url(#fur)" stroke="#9b7868" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M44 47 Q39 31 40 27 Q56 34 68 51Z" fill="url(#innerEar)"/><path d="M154 51 Q173 33 182 29 Q183 45 169 62Z" fill="url(#innerEar)"/>
+          <path d="M78 52 Q105 40 137 54 Q125 67 106 67 Q89 67 78 52Z" fill="#fff8e9" opacity=".8"/>
+          <ellipse cx="78" cy="96" rx="18" ry="22" fill="#34443b"/><ellipse cx="145" cy="96" rx="18" ry="22" fill="#34443b"/>
+          <ellipse cx="83" cy="91" rx="6" ry="8" fill="#fff"/><ellipse cx="150" cy="91" rx="6" ry="8" fill="#fff"/>
+          <path d="M126 97 Q135 88 149 95" fill="none" stroke="#34443b" stroke-width="5" stroke-linecap="round" opacity=".0"/>
+          <ellipse cx="57" cy="119" rx="13" ry="7" fill="#e99e9d" opacity=".55"/><ellipse cx="165" cy="119" rx="13" ry="7" fill="#e99e9d" opacity=".55"/>
+          <path d="M101 117 Q110 107 119 117 Q114 126 110 126 Q105 126 101 117Z" fill="#b97878"/>
+          <path d="M110 126 Q103 139 91 132 M110 126 Q117 139 129 132" fill="none" stroke="#86665d" stroke-width="2.7" stroke-linecap="round"/>
+          <path d="M58 111 L21 105 M58 123 L21 128 M162 111 L199 105 M162 123 L199 128" stroke="#a88b78" stroke-width="2" stroke-linecap="round" opacity=".75"/>
+          <path d="M22 39 l4 -11 4 11 11 4 -11 4 -4 11 -4 -11 -11 -4Z" fill="#ffe6a5"/><path d="M190 82 l3 -8 3 8 8 3 -8 3 -3 8 -3 -8 -8 -3Z" fill="#c7ffe6"/>
+          <path d="M178 145 q10 -10 18 0 q-8 12 -18 0" fill="#e9b6a2" opacity=".85"/>
+        </svg>
+      </div>
+      <div class="result-grade" id="resultGrade">РИТМ ПОЙМАН</div>
+      <div class="result-score" id="resultScore">0</div>
+      <div class="result-grid">
+        <div class="result-cell"><b id="resultHits">0</b><span>попадания</span></div>
+        <div class="result-cell"><b id="resultMisses">0</b><span>промахи</span></div>
+        <div class="result-cell"><b id="resultCombo">0×</b><span>лучшая серия</span></div>
+      </div>
+      <button class="primary-btn" id="againBtn">ИГРАТЬ ЕЩЁ</button>
+      <div class="secondary-row"><button class="secondary-btn" id="homeBtn">В ГЛАВНОЕ МЕНЮ</button><button class="secondary-btn" id="resultThemeBtn">❄️ СМЕНИТЬ ФОН</button></div>
+      <div class="small-note">Музыка и ритм созданы прямо в браузере</div>
+    </section>
+  </main>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // Telegram Mini App: расширяем окно, если игра открыта внутри Telegram.
+    try {
+      const tg = window.Telegram && window.Telegram.WebApp;
+      if (tg) { tg.ready(); tg.expand(); }
+    } catch (_) { /* В обычном браузере Telegram WebApp отсутствует. */ }
+
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const el = (id) => document.getElementById(id);
+    const ui = {
+      menu: el('menu'), hud: el('hud'), progressWrap: el('progressWrap'), progressFill: el('progressFill'),
+      progressCaption: el('progressCaption'), playBottom: el('playBottom'), tapBtn: el('tapBtn'),
+      feedback: el('feedback'), comboToast: el('comboToast'), results: el('results'),
+      score: el('score'), combo: el('combo'), misses: el('misses'), volume: el('volume'),
+      themeTop: el('themeTop'), themeMenu: el('themeMenu'), soundTop: el('soundTop'), soundMenu: el('soundMenu')
+    };
+
+    const BPM = 112;
+    const BEAT = 60 / BPM;
+    const TOTAL_BEATS = 64;          // 16 тактов, около 34 секунд.
+    const TRAVEL = 2.05;             // Сколько секунд плитка летит от горизонта до линии.
+    const EARLY_WINDOW = 0.185;
+    const LATE_WINDOW = 0.205;
+    const PERFECT_WINDOW = 0.067;
+    const GOOD_WINDOW = 0.155;
+
+    let width = 0, height = 0, dpr = 1;
+    let theme = 'leaves';
+    let soundOn = true;
+    let volume = 0.65;
+    let screen = 'menu';
+    let audio = null;
+    let master = null;
+    let noiseBuffer = null;
+    let startAt = 0;
+    let songEndAt = 0;
+    let tiles = [];
+    let score = 0, hits = 0, misses = 0, combo = 0, bestCombo = 0;
+    let perfects = 0, goods = 0;
+    let lastFrame = 0;
+    let particles = [];
+    let bursts = [];
+    let feedbackTimer = 0;
+    let resizeObserver = null;
+    let rafId = 0;
+
+    const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const random = (a, b) => a + Math.random() * (b - a);
+
+    function setTheme(next) {
+      theme = next;
+      document.body.classList.toggle('winter', theme === 'winter');
+      const label = theme === 'leaves' ? '🌿 ЛИСТВА' : '❄️ ЗИМА';
+      ui.themeMenu.textContent = label;
+      ui.themeTop.textContent = theme === 'leaves' ? '🌿' : '❄️';
+      el('resultThemeBtn').textContent = theme === 'leaves' ? '❄️ СМЕНИТЬ ФОН' : '🌿 СМЕНИТЬ ФОН';
+    }
+    function toggleTheme() { setTheme(theme === 'leaves' ? 'winter' : 'leaves'); }
+
+    function updateSoundButtons() {
+      ui.soundTop.textContent = soundOn ? '♫' : '♪̸';
+      ui.soundMenu.textContent = soundOn ? '♫ ЗВУК: ВКЛ' : '♫ ЗВУК: ВЫКЛ';
+      ui.volume.disabled = false;
+      if (master && audio) master.gain.setTargetAtTime(soundOn ? volume : 0, audio.currentTime, 0.035);
+    }
+    function toggleSound() { soundOn = !soundOn; updateSoundButtons(); }
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      width = Math.max(1, rect.width); height = Math.max(1, rect.height);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      makeParticles();
+    }
+    function makeParticles() {
+      const count = Math.round(clamp(width * height / 14500, 28, 82));
+      particles = Array.from({ length: count }, () => ({
+        x: random(-30, width + 30), y: random(-height, height), size: random(5, 17),
+        depth: random(.25, 1), speed: random(13, 43), drift: random(-18, 18),
+        rotation: random(0, Math.PI * 2), spin: random(-1.3, 1.3), sway: random(8, 28), phase: random(0, 6.28),
+        alpha: random(.18, .64)
+      }));
+    }
+
+    function roundedRect(c, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      c.beginPath(); c.moveTo(x + radius, y); c.arcTo(x + w, y, x + w, y + h, radius);
+      c.arcTo(x + w, y + h, x, y + h, radius); c.arcTo(x, y + h, x, y, radius);
+      c.arcTo(x, y, x + w, y, radius); c.closePath();
+    }    function drawBackground(dt, now) {
+      const winter = theme === 'winter';
+      const base = ctx.createLinearGradient(0, 0, 0, height);
+      if (winter) {
+        base.addColorStop(0, '#182b49'); base.addColorStop(.48, '#263c57'); base.addColorStop(1, '#101e34');
+      } else {
+        base.addColorStop(0, '#102f39'); base.addColorStop(.48, '#20504c'); base.addColorStop(1, '#102a35');
+      }
+      ctx.fillStyle = base; ctx.fillRect(0, 0, width, height);
+
+      // Дальний мягкий свет.
+      const glowX = width * .5, glowY = height * .35;
+      const glow = ctx.createRadialGradient(glowX, glowY, 2, glowX, glowY, Math.max(width, height) * .55);
+      if (winter) { glow.addColorStop(0, 'rgba(255,220,171,.22)'); glow.addColorStop(.4, 'rgba(140,184,218,.08)'); }
+      else { glow.addColorStop(0, 'rgba(159,242,196,.20)'); glow.addColorStop(.42, 'rgba(71,181,151,.07)'); }
+      glow.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = glow; ctx.fillRect(0, 0, width, height);
+
+      // Низкие силуэты сада / леса.
+      ctx.save();
+      for (let layer = 0; layer < 3; layer++) {
+        const y = height * (.34 + layer * .085);
+        ctx.beginPath(); ctx.moveTo(0, height);
+        for (let x = 0; x <= width + 20; x += 22) {
+          const wave = Math.sin(x * .012 + layer * 1.7) * (8 + layer * 5) + Math.sin(x * .027 + layer) * 4;
+          ctx.lineTo(x, y + wave);
+        }
+        ctx.lineTo(width, height); ctx.closePath();
+        ctx.fillStyle = winter ? `rgba(11,25,48,${.22 + layer*.10})` : `rgba(5,31,34,${.18 + layer*.12})`;
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // В новогодней теме — дуги гирлянд и тёплые лампочки.
+      if (winter) {
+        ctx.save();
+        for (let row = 0; row < 2; row++) {
+          const y = height * (.10 + row * .075);
+          ctx.beginPath(); ctx.moveTo(-20, y);
+          ctx.bezierCurveTo(width * .26, y + 34, width * .65, y - 16, width + 20, y + 20);
+          ctx.strokeStyle = 'rgba(25,34,49,.8)'; ctx.lineWidth = 2; ctx.stroke();
+          for (let i = 0; i <= 12; i++) {
+            const t = i / 12, x = lerp(-10, width + 10, t);
+            const yy = y + Math.sin(t * Math.PI) * (row === 0 ? 31 : 17) + Math.sin(t * 6.28) * 4;
+            const flicker = .68 + .32 * Math.sin(now * 2.2 + i * 1.8 + row);
+            const colors = ['#ffe3a2', '#b9f4e7', '#f7b7a5', '#d2c0ff'];
+            ctx.globalAlpha = flicker; ctx.shadowBlur = 13; ctx.shadowColor = colors[i % colors.length];
+            ctx.fillStyle = colors[(i + row) % colors.length];
+            ctx.beginPath(); ctx.arc(x, yy + 7, 2.1 + (i % 3) * .45, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      // Листья или снежинки разной глубины.
+      for (const p of particles) {
+        p.y += p.speed * p.depth * dt;
+        p.x += (p.drift + Math.sin(now * .8 + p.phase) * p.sway) * p.depth * dt;
+        p.rotation += p.spin * dt;
+        if (p.y > height + 35) { p.y = -25; p.x = random(0, width); }
+        if (p.x < -45) p.x = width + 35; if (p.x > width + 45) p.x = -35;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rotation); ctx.globalAlpha = p.alpha * p.depth;
+        if (winter) {
+          ctx.fillStyle = 'rgba(232,246,255,.88)'; ctx.shadowBlur = p.depth * 8; ctx.shadowColor = '#d9efff';
+          ctx.beginPath(); ctx.arc(0, 0, p.size * .22, 0, Math.PI * 2); ctx.fill();
+          if (p.depth > .7) { ctx.strokeStyle = 'rgba(240,249,255,.7)'; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(-p.size*.45,0); ctx.lineTo(p.size*.45,0); ctx.moveTo(0,-p.size*.45); ctx.lineTo(0,p.size*.45); ctx.stroke(); }
+        } else {
+          ctx.fillStyle = p.depth > .7 ? 'rgba(155,226,169,.72)' : 'rgba(111,194,152,.55)';
+          ctx.shadowBlur = p.depth * 7; ctx.shadowColor = '#9bdfb5';
+          ctx.beginPath(); ctx.moveTo(0, -p.size * .75); ctx.quadraticCurveTo(p.size * .95, -p.size * .25, p.size * .38, p.size * .75);
+          ctx.quadraticCurveTo(0, p.size * .5, -p.size * .38, p.size * .75); ctx.quadraticCurveTo(-p.size * .95, -p.size * .25, 0, -p.size * .75); ctx.fill();
+          ctx.strokeStyle = 'rgba(27,94,71,.45)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(0,-p.size*.58); ctx.lineTo(0,p.size*.58); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Тихие мерцающие пылинки.
+      for (let i = 0; i < 17; i++) {
+        const x = (i * 97.31 + Math.sin(now * .22 + i) * 29) % width;
+        const y = (i * 61.7 + Math.cos(now * .19 + i * 2) * 25 + height * .24) % height;
+        const a = .12 + .16 * (Math.sin(now * 1.2 + i) * .5 + .5);
+        ctx.fillStyle = winter ? `rgba(255,225,182,${a})` : `rgba(210,255,226,${a})`;
+        ctx.beginPath(); ctx.arc(x, y, 1 + (i % 3) * .4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function laneGeometry() {
+      const horizonY = height * .315;
+      const targetY = height * .755;
+      const topWidth = width * .07;
+      const bottomWidth = Math.min(width * .78, 520);
+      return { horizonY, targetY, topLeft: width/2 - topWidth/2, topRight: width/2 + topWidth/2, bottomLeft: width/2 - bottomWidth/2, bottomRight: width/2 + bottomWidth/2 };
+    }
+
+    function drawLane(now) {
+      const g = laneGeometry(), winter = theme === 'winter';
+      ctx.save();
+      const laneGrad = ctx.createLinearGradient(0, g.horizonY, 0, height);
+      if (winter) { laneGrad.addColorStop(0, 'rgba(194,219,255,.03)'); laneGrad.addColorStop(1, 'rgba(194,219,255,.10)'); }
+      else { laneGrad.addColorStop(0, 'rgba(174,255,218,.025)'); laneGrad.addColorStop(1, 'rgba(134,240,199,.10)'); }
+      ctx.beginPath(); ctx.moveTo(g.topLeft, g.horizonY); ctx.lineTo(g.topRight, g.horizonY); ctx.lineTo(g.bottomRight, height); ctx.lineTo(g.bottomLeft, height); ctx.closePath();
+      ctx.fillStyle = laneGrad; ctx.fill();
+      ctx.strokeStyle = winter ? 'rgba(216,233,255,.19)' : 'rgba(190,255,223,.18)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(g.topLeft, g.horizonY); ctx.lineTo(g.bottomLeft, height); ctx.moveTo(g.topRight, g.horizonY); ctx.lineTo(g.bottomRight, height); ctx.stroke();
+
+      // Тонкие поперечные линии усиливают ощущение глубины.
+      for (let i = 1; i <= 6; i++) {
+        const p = i / 7, y = g.horizonY + Math.pow(p, 1.65) * (height - g.horizonY);
+        const w = lerp(width * .07, Math.min(width * .78, 520), Math.pow(p, .95));
+        ctx.strokeStyle = `rgba(210,255,237,${.025 + p * .035})`; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(width/2 - w/2, y); ctx.lineTo(width/2 + w/2, y); ctx.stroke();
+      }
+
+      // Линия идеального попадания.
+      const pulse = .65 + Math.sin(now * (Math.PI * 2 / BEAT)) * .13;
+      const lineW = Math.min(width * .72, 470);
+      ctx.shadowBlur = 15; ctx.shadowColor = winter ? '#f5d6a5' : '#9df3cf';
+      ctx.strokeStyle = winter ? `rgba(255,224,176,${pulse})` : `rgba(175,255,218,${pulse})`;
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(width/2 - lineW/2, g.targetY); ctx.lineTo(width/2 + lineW/2, g.targetY); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = winter ? 'rgba(255,232,193,.8)' : 'rgba(202,255,228,.8)';
+      for (const side of [-1, 1]) { ctx.beginPath(); ctx.arc(width/2 + side * lineW/2, g.targetY, 3, 0, Math.PI*2); ctx.fill(); }
+      ctx.restore();
+      return g;
+    }    function drawTiles(now, g) {
+      const winter = theme === 'winter';
+      for (const tile of tiles) {
+        if (tile.judged || tile.missed) continue;
+        const p = (now - (tile.at - TRAVEL)) / TRAVEL;
+        if (p < 0 || p > 1.15) continue;
+        const q = clamp(p, 0, 1.08);
+        const depth = Math.pow(q, 1.55);
+        const y = lerp(g.horizonY, g.targetY, depth);
+        const w = lerp(13, Math.min(width * .49, 285), Math.pow(q, .92));
+        const h = lerp(7, 43, Math.pow(q, .76));
+        const x = width / 2 + Math.sin(tile.at * 1.7) * (width * .008) * q;
+        const alpha = clamp(1 - Math.max(0, p - 1) * 3.8, 0, 1);
+        const colorA = winter ? '#fff0c7' : '#d4ffe5';
+        const colorB = winter ? '#dba779' : '#65c9ae';
+        ctx.save(); ctx.globalAlpha = alpha;
+        ctx.translate(x, y); ctx.rotate(Math.sin(tile.at * 2.1) * .025);
+        ctx.shadowBlur = 10 + q * 23; ctx.shadowColor = winter ? 'rgba(255,214,161,.8)' : 'rgba(126,255,203,.8)';
+        const grad = ctx.createLinearGradient(-w/2, -h/2, w/2, h/2); grad.addColorStop(0, colorA); grad.addColorStop(1, colorB);
+        roundedRect(ctx, -w/2, -h/2, w, h, h * .33); ctx.fillStyle = grad; ctx.fill();
+        ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,.64)'; ctx.lineWidth = Math.max(.6, q * 1.1); ctx.stroke();
+        if (q > .6) {
+          ctx.fillStyle = 'rgba(255,255,255,.2)'; roundedRect(ctx, -w*.34, -h*.22, w*.68, h*.13, h*.08); ctx.fill();
+        }
+        ctx.restore();
+      }
+      // Волны и искры после точных попаданий.
+      bursts = bursts.filter(b => now - b.at < .55);
+      for (const b of bursts) {
+        const age = clamp((now - b.at) / .55, 0, 1);
+        ctx.save(); ctx.globalAlpha = (1-age) * .75; ctx.strokeStyle = b.color; ctx.lineWidth = 2 + (1-age)*2;
+        ctx.shadowBlur = 15; ctx.shadowColor = b.color; ctx.beginPath(); ctx.ellipse(width/2, g.targetY, 15 + age*90, 5 + age*23, 0, 0, Math.PI*2); ctx.stroke(); ctx.restore();
+      }
+    }
+
+    function renderFrame(timestamp) {
+      const dt = lastFrame ? Math.min((timestamp - lastFrame) / 1000, .05) : .016;
+      lastFrame = timestamp;
+      const now = audio && screen === 'playing' ? audio.currentTime - startAt : timestamp / 1000;
+      drawBackground(dt, timestamp / 1000);
+      const g = drawLane(now);
+      if (screen === 'playing') {
+        drawTiles(now, g);
+        updateGameplay(now);
+      } else {
+        // Небольшие декоративные плитки на главном экране.
+        drawMenuTiles(timestamp / 1000, g);
+      }
+      rafId = requestAnimationFrame(renderFrame);
+    }
+
+    function drawMenuTiles(t, g) {
+      const preview = [-.1, .52, 1.08];
+      preview.forEach((v, i) => {
+        const p = (Math.sin(t * .7 + i * 2.1) + 1) * .5;
+        const y = lerp(g.horizonY + 10, g.targetY - 24, p);
+        const w = lerp(12, Math.min(width * .28, 150), p);
+        const h = lerp(7, 25, p);
+        ctx.save(); ctx.globalAlpha = .12 + p*.12; ctx.translate(width/2 + v*width*.17, y); ctx.rotate(v*.08);
+        ctx.shadowBlur = 18; ctx.shadowColor = theme === 'winter' ? '#f6d8a9' : '#a9f6d2';
+        const grad = ctx.createLinearGradient(-w/2,0,w/2,0); grad.addColorStop(0, theme === 'winter' ? '#fff0c7' : '#d4ffe5'); grad.addColorStop(1, theme === 'winter' ? '#dba779' : '#65c9ae');
+        roundedRect(ctx,-w/2,-h/2,w,h,h*.3); ctx.fillStyle=grad; ctx.fill(); ctx.restore();
+      });
+    }
+
+    // ---------- Web Audio: оригинальная музыка синтезируется в браузере ----------
+    function ensureAudio() {
+      if (audio) return audio;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) throw new Error('В этом браузере нет поддержки Web Audio API.');
+      audio = new AudioContext();
+      master = audio.createGain(); master.gain.value = soundOn ? volume : 0; master.connect(audio.destination);
+      const length = audio.sampleRate * 1.2;
+      noiseBuffer = audio.createBuffer(1, length, audio.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+      return audio;
+    }
+    function makeGain(value, time, duration, destination = master) {
+      const gain = audio.createGain(); gain.gain.setValueAtTime(Math.max(.0001, value), time);
+      gain.gain.exponentialRampToValueAtTime(.0001, time + duration); gain.connect(destination); return gain;
+    }
+    function playKick(t, strength = 1) {
+      const osc = audio.createOscillator(), gain = audio.createGain();
+      osc.type = 'sine'; osc.frequency.setValueAtTime(145, t); osc.frequency.exponentialRampToValueAtTime(42, t + .18);
+      gain.gain.setValueAtTime(.0001, t); gain.gain.linearRampToValueAtTime(.48 * strength, t + .008); gain.gain.exponentialRampToValueAtTime(.0001, t + .24);
+      osc.connect(gain); gain.connect(master); osc.start(t); osc.stop(t + .25);
+    }
+    function playNoise(t, type, strength = 1) {
+      const src = audio.createBufferSource(); src.buffer = noiseBuffer;
+      const filter = audio.createBiquadFilter(); filter.type = type === 'hat' ? 'highpass' : 'bandpass';
+      filter.frequency.value = type === 'hat' ? 7600 : 1750; filter.Q.value = type === 'hat' ? .7 : .8;
+      const gain = audio.createGain(); const dur = type === 'hat' ? .055 : .19;
+      gain.gain.setValueAtTime(.0001, t); gain.gain.linearRampToValueAtTime((type === 'hat' ? .075 : .14) * strength, t + .004); gain.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      src.connect(filter); filter.connect(gain); gain.connect(master); src.start(t); src.stop(t + dur + .01);
+    }
+    function playBass(t, freq, duration = .28, strength = 1) {
+      const osc = audio.createOscillator(), gain = audio.createGain();
+      osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(.0001, t); gain.gain.linearRampToValueAtTime(.105 * strength, t + .018); gain.gain.exponentialRampToValueAtTime(.0001, t + duration);
+      osc.connect(gain); gain.connect(master); osc.start(t); osc.stop(t + duration + .02);
+    }
+    function playPad(t, freqs, duration) {
+      freqs.forEach((freq, index) => {
+        const osc = audio.createOscillator(), gain = audio.createGain();
+        osc.type = 'sine'; osc.frequency.value = freq * (index === 2 ? 2 : 1);
+        gain.gain.setValueAtTime(.0001, t); gain.gain.linearRampToValueAtTime(.022, t + .45); gain.gain.setValueAtTime(.022, t + duration - .35); gain.gain.linearRampToValueAtTime(.0001, t + duration);
+        osc.connect(gain); gain.connect(master); osc.start(t); osc.stop(t + duration + .02);
+      });
+    }    function scheduleSong(baseTime) {
+      const chords = [
+        [130.81,164.81,196.00], // C
+        [110.00,130.81,164.81], // Am
+        [87.31,110.00,130.81],  // F
+        [98.00,123.47,146.83]   // G
+      ];
+      const melody = [261.63,293.66,329.63,392.00,329.63,293.66,220.00,261.63,196.00,220.00,261.63,329.63,293.66,261.63,220.00,196.00];
+      for (let bar = 0; bar < 16; bar++) {
+        const barAt = baseTime + bar * 4 * BEAT;
+        const chord = chords[Math.floor(bar / 2) % chords.length];
+        playPad(barAt, chord, 4 * BEAT - .04);
+        for (let beat = 0; beat < 4; beat++) {
+          const index = bar * 4 + beat, t = baseTime + index * BEAT;
+          if (beat === 0 || beat === 2) playKick(t, beat === 0 ? 1 : .78);
+          if (beat === 1 || beat === 3) playNoise(t, 'snare', .9);
+          playNoise(t + BEAT * .5, 'hat', (beat % 2 === 0) ? .72 : .52);
+          // Мягкая мелодия меняется каждые два такта.
+          if (beat === 0 || beat === 2) {
+            const note = melody[(index + Math.floor(bar/2)*3) % melody.length];
+            playBass(t + .015, note, .32, .78);
+          }
+          if ((bar + beat) % 4 === 3) playNoise(t + BEAT * .5, 'hat', .35);
+        }
+      }
+      // Мягкое затухание последних звуков, чтобы финал не обрывался резко.
+      const tailAt = baseTime + TOTAL_BEATS * BEAT - .3;
+      playPad(tailAt, [130.81,164.81,196], 1.0);
+    }
+    function playEffect(kind) {
+      if (!audio || !master || !soundOn) return;
+      const t = audio.currentTime;
+      if (kind === 'perfect') {
+        [659.25, 880].forEach((freq, i) => {
+          const osc = audio.createOscillator(), gain = audio.createGain(); osc.type = 'sine'; osc.frequency.setValueAtTime(freq, t + i*.045);
+          gain.gain.setValueAtTime(.0001, t + i*.045); gain.gain.linearRampToValueAtTime(.12, t + i*.045 + .01); gain.gain.exponentialRampToValueAtTime(.0001, t + i*.045 + .22);
+          osc.connect(gain); gain.connect(master); osc.start(t + i*.045); osc.stop(t + i*.045 + .23);
+        });
+      } else if (kind === 'good') {
+        const osc = audio.createOscillator(), gain = audio.createGain(); osc.type = 'triangle'; osc.frequency.setValueAtTime(523.25,t); osc.frequency.exponentialRampToValueAtTime(392,t+.13);
+        gain.gain.setValueAtTime(.0001,t); gain.gain.linearRampToValueAtTime(.085,t+.01); gain.gain.exponentialRampToValueAtTime(.0001,t+.19);
+        osc.connect(gain); gain.connect(master); osc.start(t); osc.stop(t+.2);
+      } else {
+        const osc = audio.createOscillator(), gain = audio.createGain(); osc.type = 'sine'; osc.frequency.setValueAtTime(185,t); osc.frequency.exponentialRampToValueAtTime(130,t+.16);
+        gain.gain.setValueAtTime(.0001,t); gain.gain.linearRampToValueAtTime(.045,t+.015); gain.gain.exponentialRampToValueAtTime(.0001,t+.21);
+        osc.connect(gain); gain.connect(master); osc.start(t); osc.stop(t+.22);
+      }
+    }
+
+    function createChart() {
+      const result = [];
+      for (let beat = 0; beat < TOTAL_BEATS; beat++) {
+        result.push({ at: beat * BEAT, judged: false, missed: false, id: result.length });
+        // Небольшие дополнительные синкопы в конце некоторых тактов.
+        if ([7, 15, 23, 31, 39, 47, 55, 63].includes(beat)) {
+          if (beat < TOTAL_BEATS - 1) result.push({ at: (beat + .5) * BEAT, judged: false, missed: false, id: result.length, accent: true });
+        }
+      }
+      result.sort((a,b) => a.at - b.at);
+      return result;
+    }
+
+    async function startGame() {
+      try {
+        ensureAudio();
+        await audio.resume();
+      } catch (error) {
+        alert(error && error.message ? error.message : 'Не удалось запустить звук. Попробуй открыть игру в другом браузере.');
+        return;
+      }
+      score = hits = misses = combo = bestCombo = perfects = goods = 0;
+      tiles = createChart(); bursts = [];
+      startAt = audio.currentTime + 1.15;
+      songEndAt = startAt + TOTAL_BEATS * BEAT;
+      scheduleSong(startAt);
+      if (master) master.gain.setTargetAtTime(soundOn ? volume : 0, audio.currentTime, .03);
+      screen = 'playing';
+      ui.menu.classList.add('hidden'); ui.results.classList.add('hidden');
+      ui.hud.classList.add('visible'); ui.progressWrap.classList.add('visible'); ui.playBottom.classList.add('visible');
+      updateHUD();
+      ui.progressCaption.textContent = 'ПРИГОТОВЬСЯ';
+    }
+
+    function updateHUD() {
+      ui.score.textContent = score.toLocaleString('ru-RU');
+      ui.combo.textContent = combo + '×';
+      ui.misses.textContent = String(misses);
+    }
+    function showFeedback(kind, label) {
+      const node = ui.feedback;
+      node.className = 'feedback ' + kind;
+      node.textContent = label;
+      // Перезапускаем CSS-анимацию при каждом результате.
+      void node.offsetWidth;
+      node.classList.add('show');
+      clearTimeout(feedbackTimer);
+      feedbackTimer = setTimeout(() => { node.className = 'feedback'; }, 580);
+    }
+    function showCombo(value) {
+      ui.comboToast.textContent = value + ' В РЯДУ!';
+      ui.comboToast.className = 'combo-toast'; void ui.comboToast.offsetWidth; ui.comboToast.classList.add('show');
+    }
+    function hitTile(tile, delta) {
+      tile.judged = true;
+      const abs = Math.abs(delta);
+      const perfect = abs <= PERFECT_WINDOW;
+      const good = abs <= GOOD_WINDOW;
+      if (!perfect && !good) { registerMiss(); return; }
+      hits++; combo++; bestCombo = Math.max(bestCombo, combo);
+      const multiplier = combo >= 20 ? 3 : combo >= 10 ? 2 : combo >= 5 ? 1.5 : 1;
+      if (perfect) { perfects++; score += Math.round(100 * multiplier); showFeedback('perfect', 'СУПЕР!'); playEffect('perfect'); }
+      else { goods++; score += Math.round(60 * multiplier); showFeedback('good', 'ХОРОШО!'); playEffect('good'); }
+      bursts.push({ at: audio.currentTime - startAt, color: theme === 'winter' ? '#ffe4b2' : '#baffd9' });
+      ui.tapBtn.classList.add('pressed'); setTimeout(() => ui.tapBtn.classList.remove('pressed'), 100);
+      if ([5, 10, 20, 30].includes(combo)) showCombo(combo);
+      updateHUD();
+    }
+    function registerMiss() {
+      misses++; combo = 0; showFeedback('miss', 'МИМО'); playEffect('miss'); updateHUD();
+    }
+    function tap() {
+      if (screen !== 'playing' || !audio) return;
+      const now = audio.currentTime - startAt;
+      // Одно нажатие может засчитать только одну ближайшую плитку.
+      let best = null, bestDelta = Infinity;
+      for (const tile of tiles) {
+        if (tile.judged || tile.missed) continue;
+        const delta = now - tile.at;
+        if (delta >= -EARLY_WINDOW && delta <= LATE_WINDOW && Math.abs(delta) < Math.abs(bestDelta)) {
+          best = tile; bestDelta = delta;
+        }
+      }
+      if (best) hitTile(best, bestDelta);
+      else { registerMiss(); }
+    }
+    function updateGameplay(now) {
+      // Пропущенная плитка считается промахом только после окна позднего нажатия.
+      for (const tile of tiles) {
+        if (!tile.judged && !tile.missed && now > tile.at + LATE_WINDOW) {
+          tile.missed = true; registerMiss();
+        }
+      }
+      const progress = clamp(now / (TOTAL_BEATS * BEAT), 0, 1);
+      ui.progressFill.style.width = (progress * 100).toFixed(2) + '%';
+      ui.progressCaption.textContent = now < 0 ? 'ПРИГОТОВЬСЯ' : `ТАКТ ${Math.min(16, Math.floor(now / (4*BEAT)) + 1)} ИЗ 16`;
+      if (now >= TOTAL_BEATS * BEAT + LATE_WINDOW + .15) finishGame();
+    }
+
+    function finishGame() {
+      if (screen !== 'playing') return;
+      screen = 'results';
+      ui.hud.classList.remove('visible'); ui.progressWrap.classList.remove('visible'); ui.playBottom.classList.remove('visible');
+      ui.feedback.className = 'feedback'; ui.comboToast.className = 'combo-toast';
+      const total = hits + misses;
+      const accuracy = total ? (hits / total) * 100 : 0;
+      let title, sub, grade;
+      if (accuracy >= 93) { title = 'Невероятно!'; sub = 'Ты поймал каждый оттенок ритма.'; grade = 'МАСТЕР РИТМА'; }
+      else if (accuracy >= 78) { title = 'Очень красиво!'; sub = 'У тебя отличное чувство ритма.'; grade = 'ОТЛИЧНАЯ ИГРА'; }
+      else if (accuracy >= 55) { title = 'Здорово получилось!'; sub = 'Ещё немного практики — и будет идеально.'; grade = 'РИТМ ПОЙМАН'; }
+      else { title = 'Попробуем ещё?'; sub = 'Кошечка верит, что в следующий раз будет лучше.'; grade = 'НОВЫЙ СТАРТ'; }
+      el('resultTitle').textContent = title; el('resultSub').textContent = sub; el('resultGrade').textContent = grade;
+      el('resultScore').textContent = score.toLocaleString('ru-RU');
+      el('resultHits').textContent = hits; el('resultMisses').textContent = misses; el('resultCombo').textContent = bestCombo + '×';
+      ui.results.classList.remove('hidden');
+    }
+
+    function returnHome() {
+      screen = 'menu';
+      ui.results.classList.add('hidden'); ui.menu.classList.remove('hidden');
+      ui.hud.classList.remove('visible'); ui.progressWrap.classList.remove('visible'); ui.playBottom.classList.remove('visible');
+      if (audio && audio.state === 'running') {
+        // Оставляем контекст готовым для следующего старта, но не воспроизводим музыку в меню.
+        master.gain.setTargetAtTime(0, audio.currentTime, .04);
+      }
+    }
+
+    // ---------- Управление ----------
+    el('startBtn').addEventListener('click', startGame);
+    el('againBtn').addEventListener('click', startGame);
+    el('homeBtn').addEventListener('click', returnHome);
+    ui.themeTop.addEventListener('click', toggleTheme);
+    ui.themeMenu.addEventListener('click', toggleTheme);
+    el('resultThemeBtn').addEventListener('click', toggleTheme);
+    ui.soundTop.addEventListener('click', toggleSound);
+    ui.soundMenu.addEventListener('click', toggleSound);
+    ui.volume.addEventListener('input', (event) => {
+      volume = Number(event.target.value) / 100;
+      if (master && audio) master.gain.setTargetAtTime(soundOn ? volume : 0, audio.currentTime, .035);
+    });
+    ui.tapBtn.addEventListener('pointerdown', (event) => { event.preventDefault(); tap(); });
+    window.addEventListener('keydown', (event) => {
+      if (event.code === 'Space' && !event.repeat) { event.preventDefault(); tap(); }
+      if (event.code === 'Enter' && screen === 'menu') startGame();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!audio) return;
+      if (document.hidden && audio.state === 'running') audio.suspend().catch(() => {});
+      else if (!document.hidden && screen === 'playing' && audio.state === 'suspended') audio.resume().catch(() => {});
+    });
+
+    // Начальные значения и запуск анимационного цикла.
+    setTheme('leaves'); updateSoundButtons(); resize();
+    window.addEventListener('resize', resize, { passive: true });
+    if ('ResizeObserver' in window) { resizeObserver = new ResizeObserver(resize); resizeObserver.observe(document.body); }
+    rafId = requestAnimationFrame(renderFrame);
+    window.addEventListener('pagehide', () => { if (rafId) cancelAnimationFrame(rafId); if (audio) audio.close().catch(() => {}); });
+  })();
+  </script>
+</body>
+</html>
